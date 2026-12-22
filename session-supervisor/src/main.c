@@ -1,4 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
+/* 64-bit ino_t/off_t on 32-bit guests; stat() would otherwise fail w/ EOVERFLOW. */
+#define _FILE_OFFSET_BITS 64
 
 #include <dirent.h>
 #include <errno.h>
@@ -504,10 +506,11 @@ int main(int argc, char **argv) {
     bool shell_logged = false;
     bool exhausted_logged = false;
     bool systemd_user = false;
-    long socket_seen_at = -1;
-    long next_retry_at = 0;
-    long last_shell_scan = -SHELL_SCAN_MS;
-    long last_status_write = -5000;
+    /* ms since start; a 32-bit long wraps after roughly 24 days. */
+    long long socket_seen_at = -1;
+    long long next_retry_at = 0;
+    long long last_shell_scan = -SHELL_SCAN_MS;
+    long long last_status_write = -5000;
     int fallback_attempts = 0;
     pid_t fallback_pid = 0;
     pid_t plasma_session = 0;
@@ -517,7 +520,7 @@ int main(int argc, char **argv) {
     char socket[NAME_MAX + 1] = {0};
     const char *state = "DISCOVER";
     const char *last_status_state = NULL;
-    long elapsed = 0;
+    long long elapsed = 0;
     log_line(log, "session supervisor started; runtime=%s observe_ms=%ld grace_ms=%ld fallback=%s dry_run=%d",
             runtime_directory, observe_milliseconds, grace_milliseconds, fallback_mode, dry_run ? 1 : 0);
     while (running) {

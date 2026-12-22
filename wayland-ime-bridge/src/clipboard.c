@@ -1,4 +1,6 @@
 #define _GNU_SOURCE
+/* 64-bit ino_t/off_t on 32-bit guests; stat() would otherwise fail with EOVERFLOW. */
+#define _FILE_OFFSET_BITS 64
 
 #include "clipboard.h"
 

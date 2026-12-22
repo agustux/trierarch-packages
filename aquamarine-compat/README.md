@@ -31,6 +31,8 @@ The default cross compiler is `aarch64-linux-gnu-gcc`; the output is:
 dist/linux/aarch64/libdrm-lease-probe.so
 ```
 
+For armhf guests, `TRIERARCH_ARCH=armhf sh scripts/build-linux.sh` writes `dist/linux/armhf/`.
+
 ## Use
 
 Copy the library into the PRoot guest and prepend it to `LD_PRELOAD`:

@@ -1,14 +1,17 @@
+# Not ARCH: kernel and Android builds often export it.
+DIST_ARCH ?= aarch64
 CC = aarch64-linux-gnu-gcc
+DIST_DIR := dist/linux/$(DIST_ARCH)
 CFLAGS ?= -O2 -fPIC -Wall -Wextra -Werror
 LDFLAGS ?= -shared
 LDLIBS ?= -ldl
 
-PROBE_OUT := dist/linux/aarch64/libdrm-lease-probe.so
-COMPAT_OUT := dist/linux/aarch64/libdrm-lease-compat.so
-PRIME_OUT := dist/linux/aarch64/libdrm-prime-compat.so
-NAME_OUT := dist/linux/aarch64/libdrm-device-name-compat.so
-SINGLE_OUT := dist/linux/aarch64/libgbm-single-device.so
-COMBINED_OUT := dist/linux/aarch64/libaquamarine-compat.so
+PROBE_OUT := $(DIST_DIR)/libdrm-lease-probe.so
+COMPAT_OUT := $(DIST_DIR)/libdrm-lease-compat.so
+PRIME_OUT := $(DIST_DIR)/libdrm-prime-compat.so
+NAME_OUT := $(DIST_DIR)/libdrm-device-name-compat.so
+SINGLE_OUT := $(DIST_DIR)/libgbm-single-device.so
+COMBINED_OUT := $(DIST_DIR)/libaquamarine-compat.so
 
 .PHONY: all probe compat prime name single combined clean
 

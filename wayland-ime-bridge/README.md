@@ -44,6 +44,13 @@ bash scripts/fetch-debian-arm64-sysroot.sh
 CC=aarch64-linux-gnu-gcc bash scripts/build-linux.sh
 ```
 
+An armhf guest build uses clang, lld and the Debian Bookworm armhf sysroot,
+fetched on demand by `../scripts/fetch-debian-sysroot.sh`:
+
+```sh
+TRIERARCH_ARCH=armhf bash scripts/build-linux.sh   # -> dist/linux/armhf/
+```
+
 Focus a native Wayland text field, then run in the same nested KWin session:
 
 ```sh

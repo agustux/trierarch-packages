@@ -10,7 +10,7 @@
 #define TRIERARCH_DMABUF_DEVICE_REPORT_STATUS_INVALID 1u
 
 /*
- * Both endpoints are local arm64 processes joined by the runtime bind mount.
+ * Both endpoints are local arm64 or armhf processes joined by the runtime bind mount.
  * Keep this fixed-width message deliberately small: it reports device identity
  * only; it does not transfer dma-buf file descriptors or rendering state.
  */

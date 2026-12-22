@@ -1,4 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
+/* 64-bit ino_t/off_t on 32-bit guests; stat() would otherwise fail with EOVERFLOW. */
+#define _FILE_OFFSET_BITS 64
 
 #include "dmabuf_device_report_protocol.h"
 
