@@ -21,7 +21,7 @@ Plugin.
 ```bash
 ./scripts/fetch-lorie.sh
 ./scripts/patch.sh
-./scripts/build-android.sh
+./scripts/build-android.sh [arm64-v8a|armeabi-v7a]   # or ABI=...
 ```
 
 The fetch step prepares the pinned upstream source, the patch step applies the

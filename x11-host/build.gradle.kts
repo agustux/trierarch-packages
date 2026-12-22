@@ -1,3 +1,5 @@
+val trierarchAbi = (findProperty("trierarchAbi") as String?) ?: "arm64-v8a"
+
 plugins {
     id("com.android.library") version "9.3.1"
 }
@@ -11,7 +13,7 @@ android {
         minSdk = 26
 
         ndk {
-            abiFilters += "arm64-v8a"
+            abiFilters += trierarchAbi
         }
 
         externalNativeBuild {

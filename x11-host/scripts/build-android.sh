@@ -3,7 +3,12 @@ set -euo pipefail
 
 package_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 gradle_home="${GRADLE_USER_HOME:-$package_dir/build/gradle-home}"
-output_dir="$package_dir/dist/android/arm64-v8a"
+abi="${1:-${ABI:-arm64-v8a}}"
+case "$abi" in
+    arm64-v8a|armeabi-v7a) ;;
+    *) echo "Unsupported ABI: $abi" >&2; exit 1 ;;
+esac
+output_dir="$package_dir/dist/android/$abi"
 
 cd "$package_dir"
 
@@ -16,9 +21,9 @@ if [[ -z "$ANDROID_HOME" || ! -d "$ANDROID_HOME/ndk/29.0.14206865" ]]; then
     exit 1
 fi
 
-"$package_dir/gradlew" --no-daemon externalNativeBuildRelease
+"$package_dir/gradlew" --no-daemon -PtrierarchAbi="$abi" externalNativeBuildRelease
 
-source_so="$(find "$package_dir/.cxx" "$package_dir/build" -type f -name libXlorie.so -print -quit)"
+source_so="$(find "$package_dir/.cxx" "$package_dir/build" -type f -path "*/$abi/*" -name libXlorie.so -print -quit)"
 if [[ -z "$source_so" ]]; then
     echo "libXlorie.so was not produced." >&2
     exit 1
