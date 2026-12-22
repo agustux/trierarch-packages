@@ -1,4 +1,4 @@
-//! Import trusted `.tar.xz` Linux rootfs archives into Trierarch's fixed rootfs store.
+//! Import trusted `.tar.xz` or `.tar.gz` Linux rootfs archives into Trierarch's fixed rootfs store.
 
 use anyhow::{bail, ensure, Context, Result};
 use std::fs::{self, File};
@@ -24,7 +24,7 @@ pub struct ImportProgress {
     pub written_bytes: u64,
 }
 
-/// Imports an xz-compressed tar archive as `files/rootfs/<name>`.
+/// Imports an xz- or gzip-compressed tar archive as `files/rootfs/<name>`.
 ///
 /// The destination is never replaced: callers receive an error when `name`
 /// already exists. Archives may contain either a rootfs directly or exactly one
@@ -33,7 +33,7 @@ pub fn import_xz_tar(archive_path: &Path, files_directory: &Path, name: &str) ->
     import_xz_tar_with_progress(archive_path, files_directory, name, |_| {})
 }
 
-/// Imports a `.tar.xz` rootfs and reports approximate, phase-like progress.
+/// Imports a `.tar.xz` or `.tar.gz` rootfs and reports approximate, phase-like progress.
 pub fn import_xz_tar_with_progress<F>(
     archive_path: &Path,
     files_directory: &Path,
@@ -50,10 +50,8 @@ where
         archive_path.display()
     );
     ensure!(
-        archive_path
-            .extension()
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("xz")),
-        "only .tar.xz rootfs archives are supported"
+        Compression::from_path(archive_path).is_some(),
+        "only .tar.xz and .tar.gz rootfs archives are supported"
     );
     ensure!(
         files_directory.is_dir(),
@@ -286,20 +284,41 @@ fn make_tree_writable(root: &Path) {
     let _ = fs::set_permissions(root, fs::Permissions::from_mode(0o755));
 }
 
+#[derive(Clone, Copy)]
+enum Compression {
+    Xz,
+    Gzip,
+}
+
+impl Compression {
+    fn from_path(path: &Path) -> Option<Self> {
+        let extension = path.extension()?.to_str()?;
+        if extension.eq_ignore_ascii_case("xz") {
+            Some(Self::Xz)
+        } else if extension.eq_ignore_ascii_case("gz") || extension.eq_ignore_ascii_case("tgz") {
+            Some(Self::Gzip)
+        } else {
+            None
+        }
+    }
+}
+
 fn with_xz_archive<T>(
     archive_path: &Path,
     read_bytes: Arc<AtomicU64>,
-    action: impl FnOnce(
-        &mut tar::Archive<xz2::read::XzDecoder<BufReader<CountingReader<File>>>>,
-        Arc<AtomicU64>,
-    ) -> Result<T>,
+    action: impl FnOnce(&mut tar::Archive<Box<dyn Read>>, Arc<AtomicU64>) -> Result<T>,
 ) -> Result<T> {
+    let compression =
+        Compression::from_path(archive_path).context("unsupported rootfs archive extension")?;
     let archive_file = File::open(archive_path).context("open rootfs archive")?;
-    let reader = CountingReader {
+    let reader = BufReader::new(CountingReader {
         inner: archive_file,
         bytes: read_bytes.clone(),
+    });
+    let decoder: Box<dyn Read> = match compression {
+        Compression::Xz => Box::new(xz2::read::XzDecoder::new(reader)),
+        Compression::Gzip => Box::new(flate2::read::MultiGzDecoder::new(reader)),
     };
-    let decoder = xz2::read::XzDecoder::new(BufReader::new(reader));
     let mut archive = tar::Archive::new(decoder);
     action(&mut archive, read_bytes)
 }
@@ -357,6 +376,15 @@ fn looks_like_rootfs(path: &Path) -> bool {
 
 fn setup_proot_compatibility(rootfs: &Path) -> Result<()> {
     fs::create_dir_all(rootfs.join("proc")).context("create rootfs proc directory")?;
+    // ALARM ships proc/ and sys/ as 555; restore_directory_permissions()
+    // puts the archive modes back afterwards.
+    for directory in ["proc", "sys"] {
+        let path = rootfs.join(directory);
+        if path.is_dir() {
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
+                .with_context(|| format!("make {} writable", path.display()))?;
+        }
+    }
     fs::create_dir_all(rootfs.join("sys/.empty")).context("create rootfs sys directory")?;
     for (relative, contents) in [
         ("proc/.loadavg", "0.12 0.07 0.02 2/165 765\n"),
@@ -437,7 +465,7 @@ mod tests {
     use tar::{Builder, EntryType, Header};
     use xz2::write::XzEncoder;
 
-    fn append_file(builder: &mut Builder<XzEncoder<File>>, path: &str, data: &[u8], mode: u32) {
+    fn append_file<W: Write>(builder: &mut Builder<W>, path: &str, data: &[u8], mode: u32) {
         let mut header = Header::new_gnu();
         header.set_path(path).unwrap();
         header.set_entry_type(EntryType::Regular);
@@ -447,7 +475,7 @@ mod tests {
         builder.append(&header, data).unwrap();
     }
 
-    fn append_dir(builder: &mut Builder<XzEncoder<File>>, path: &str, mode: u32) {
+    fn append_dir<W: Write>(builder: &mut Builder<W>, path: &str, mode: u32) {
         let mut header = Header::new_gnu();
         header.set_path(path).unwrap();
         header.set_entry_type(EntryType::Directory);
@@ -492,6 +520,41 @@ mod tests {
             .mode()
             & 0o777;
         assert_eq!(mode, 0o555);
+
+        make_tree_writable(&files);
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn imports_a_gzip_archive_with_symlinked_os_release() {
+        let base = std::env::temp_dir().join(format!("trierarch-rootfs-gz-{}", unique_suffix()));
+        let files = base.join("files");
+        fs::create_dir_all(&files).unwrap();
+        let archive_path = base.join("rootfs.tar.gz");
+        let encoder = flate2::write::GzEncoder::new(
+            File::create(&archive_path).unwrap(),
+            flate2::Compression::fast(),
+        );
+        let mut builder = Builder::new(encoder);
+        append_dir(&mut builder, "./usr", 0o755);
+        append_dir(&mut builder, "./usr/bin", 0o755);
+        append_dir(&mut builder, "./usr/lib", 0o755);
+        append_dir(&mut builder, "./etc", 0o755);
+        append_file(&mut builder, "./usr/bin/sh", b"", 0o755);
+        append_file(&mut builder, "./usr/lib/os-release", b"ID=arch\n", 0o644);
+        let mut link = Header::new_gnu();
+        link.set_path("./etc/os-release").unwrap();
+        link.set_entry_type(EntryType::Symlink);
+        link.set_link_name("../usr/lib/os-release").unwrap();
+        link.set_size(0);
+        link.set_mode(0o777);
+        link.set_cksum();
+        builder.append(&link, std::io::empty()).unwrap();
+        builder.into_inner().unwrap().finish().unwrap();
+
+        let imported = import_xz_tar(&archive_path, &files, "arch").unwrap();
+        assert!(imported.join("etc/os-release").is_file());
+        assert!(imported.join("proc/.stat").is_file());
 
         make_tree_writable(&files);
         fs::remove_dir_all(&base).unwrap();

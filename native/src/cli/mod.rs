@@ -93,7 +93,7 @@ fn print_response(response: Response) -> Result<()> {
 
 fn print_usage() -> Result<()> {
     println!(
-        "usage:\n  trierarch setup [--runtime proot|chroot|droidspaces]\n  trierarch list\n  trierarch status [ID]\n  trierarch logs ID\n  trierarch create ID\n  trierarch config ID\n  trierarch delete ID\n  trierarch run ID\n  trierarch open ID\n  trierarch stop [ID]\n  trierarch import ARCHIVE.tar.xz --name NAME\n  trierarch remove NAME"
+        "usage:\n  trierarch setup [--runtime proot|chroot|droidspaces]\n  trierarch list\n  trierarch status [ID]\n  trierarch logs ID\n  trierarch create ID\n  trierarch config ID\n  trierarch delete ID\n  trierarch run ID\n  trierarch open ID\n  trierarch stop [ID]\n  trierarch import ARCHIVE.tar.xz|.tar.gz --name NAME\n  trierarch remove NAME"
     );
     Ok(())
 }
