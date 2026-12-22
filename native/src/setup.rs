@@ -8,9 +8,42 @@ use std::path::{Path, PathBuf};
 
 use crate::setup_profiles as profiles;
 
-pub const ROOTFS_FILE_NAME: &str = "Trierarch-rootfs-archlinuxarm-aarch64-0.6.0.tar.xz";
-pub const ROOTFS_URL: &str = "https://github.com/Beauty114514/trierarch-app/releases/download/v0.6.0/Trierarch-rootfs-archlinuxarm-aarch64-0.6.0.tar.xz";
-pub const ROOTFS_SHA256: &str = "bed33bc2dbe43d43b34b6ca21cc06412038186869b530ff60ab080fcde89348b";
+/// A rootfs archive pinned by SHA-256.
+#[derive(Clone, Copy, Debug)]
+pub struct RootfsSource {
+    pub file_name: &'static str,
+    pub url: &'static str,
+    pub sha256: &'static str,
+    /// Stock rootfs without the Trierarch desktop payload: terminal profiles only.
+    pub terminal_only: bool,
+}
+
+/// Trierarch's prebuilt aarch64 rootfs.
+pub const ROOTFS_AARCH64: RootfsSource = RootfsSource {
+    file_name: "Trierarch-rootfs-archlinuxarm-aarch64-0.6.0.tar.xz",
+    url: "https://github.com/Beauty114514/trierarch-app/releases/download/v0.6.0/Trierarch-rootfs-archlinuxarm-aarch64-0.6.0.tar.xz",
+    sha256: "bed33bc2dbe43d43b34b6ca21cc06412038186869b530ff60ab080fcde89348b",
+    terminal_only: false,
+};
+
+/// Stock Arch Linux ARM armv7 rootfs, 2026-08-05 snapshot. Upstream replaces
+/// `-latest` in place; bump the pin when it rotates. Plain HTTP because
+/// os.archlinuxarm.org has no valid certificate; the pin covers integrity.
+pub const ROOTFS_ARMV7: RootfsSource = RootfsSource {
+    file_name: "ArchLinuxARM-armv7-2026-08-05.tar.gz",
+    url: "http://os.archlinuxarm.org/os/ArchLinuxARM-armv7-latest.tar.gz",
+    sha256: "ebe0fa119dea45e3af0aa61785676bdbf417bc5f754d529b87255dbf0ca4e3f0",
+    terminal_only: true,
+};
+
+/// Returns the rootfs for the architecture this binary was built for.
+pub const fn rootfs_source() -> &'static RootfsSource {
+    if cfg!(target_arch = "arm") {
+        &ROOTFS_ARMV7
+    } else {
+        &ROOTFS_AARCH64
+    }
+}
 
 #[derive(Debug)]
 pub enum SetupProgress {
@@ -48,10 +81,11 @@ where
     );
     let downloads = files_directory.join("downloads");
     fs::create_dir_all(&downloads).context("create rootfs download directory")?;
-    let destination = downloads.join(ROOTFS_FILE_NAME);
+    let source = rootfs_source();
+    let destination = downloads.join(source.file_name);
 
     if destination.is_file() {
-        verify_sha256(&destination, ROOTFS_SHA256).with_context(|| {
+        verify_sha256(&destination, source.sha256).with_context(|| {
             format!(
                 "cached rootfs failed SHA-256 verification: {}",
                 destination.display()
@@ -65,9 +99,9 @@ where
         return Ok(destination);
     }
 
-    let partial = downloads.join(format!("{ROOTFS_FILE_NAME}.part"));
-    let result = download_to(&partial, &mut progress)
-        .and_then(|()| verify_sha256(&partial, ROOTFS_SHA256))
+    let partial = downloads.join(format!("{}.part", source.file_name));
+    let result = download_to(source, &partial, &mut progress)
+        .and_then(|()| verify_sha256(&partial, source.sha256))
         .and_then(|()| {
             fs::rename(&partial, &destination).with_context(|| {
                 format!(
@@ -82,13 +116,13 @@ where
     result.map(|()| destination)
 }
 
-fn download_to<F>(destination: &Path, progress: &mut F) -> Result<()>
+fn download_to<F>(source: &RootfsSource, destination: &Path, progress: &mut F) -> Result<()>
 where
     F: FnMut(DownloadProgress),
 {
-    let response = ureq::get(ROOTFS_URL)
+    let response = ureq::get(source.url)
         .call()
-        .with_context(|| format!("download prebuilt rootfs from {ROOTFS_URL}"))?;
+        .with_context(|| format!("download rootfs from {}", source.url))?;
     let total = response
         .header("Content-Length")
         .and_then(|value| value.parse::<u64>().ok())
@@ -126,8 +160,11 @@ where
 
     let actual = format!("{:x}", hasher.finalize());
     ensure!(
-        actual.eq_ignore_ascii_case(ROOTFS_SHA256),
-        "downloaded rootfs SHA-256 mismatch: expected {ROOTFS_SHA256}, got {actual}"
+        actual.eq_ignore_ascii_case(source.sha256),
+        "downloaded rootfs SHA-256 mismatch: expected {}, got {actual}; \
+         {} may have changed upstream. Update Trierarch or use `trierarch import`.",
+        source.sha256,
+        source.url
     );
     Ok(())
 }
@@ -180,7 +217,12 @@ where
         rootfs.join("etc/os-release").is_file(),
         "installed rootfs is missing etc/os-release"
     );
-    let profiles = profiles::ensure_profiles(files_directory, &rootfs, profiles::Runtime::Proot)?;
+    let profiles = profiles::ensure_profiles(
+        files_directory,
+        &rootfs,
+        profiles::Runtime::Proot,
+        rootfs_source().terminal_only,
+    )?;
     Ok(SetupResult { rootfs, profiles })
 }
 
@@ -208,7 +250,12 @@ where
         rootfs.join("etc/os-release").is_file(),
         "installed rootfs is missing etc/os-release"
     );
-    let profiles = profiles::ensure_profiles(files_directory, &rootfs, profiles::Runtime::Chroot)?;
+    let profiles = profiles::ensure_profiles(
+        files_directory,
+        &rootfs,
+        profiles::Runtime::Chroot,
+        rootfs_source().terminal_only,
+    )?;
     Ok(SetupResult { rootfs, profiles })
 }
 
@@ -272,6 +319,7 @@ where
         files_directory,
         &rootfs,
         profiles::Runtime::Droidspaces,
+        rootfs_source().terminal_only,
     )?;
     Ok(SetupResult { rootfs, profiles })
 }
@@ -316,8 +364,10 @@ mod tests {
         })
         .unwrap();
         assert!(path.is_file());
-        assert_eq!(fs::metadata(&path).unwrap().len(), 1_705_029_856);
-        verify_sha256(&path, ROOTFS_SHA256).unwrap();
+        if !cfg!(target_arch = "arm") {
+            assert_eq!(fs::metadata(&path).unwrap().len(), 1_705_029_856);
+        }
+        verify_sha256(&path, rootfs_source().sha256).unwrap();
         fs::remove_dir_all(&base).unwrap();
     }
 
