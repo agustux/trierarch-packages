@@ -51,3 +51,20 @@ artifacts retain their respective upstream licenses. This is an initial
 playback implementation, not microphone capture or audio-focus support.
 
 - [Reference design notes](https://localdesktop.github.io/docs/developer/pipewire-standalone-aaudio-poc/)
+
+## armeabi-v7a
+
+The reference only ships arm64 binaries. The 32-bit runtime uses prebuilt
+Termux `arm` packages (PipeWire 1.4.9-3 with WirePlumber 0.5.19) in the same
+layout, and rebuilds the AAudio sink for `armv7-linux-androideabi`. The Termux
+pins break when Termux removes those files from its pool.
+
+```bash
+bash scripts/fetch.sh https://github.com/localdesktop/localdesktop.github.io.git
+bash scripts/fetch-termux.sh
+bash scripts/build-termux-bundle.sh   # cargo + armv7 target, libclang, NDK, patchelf or pip
+bash scripts/package-android.sh armeabi-v7a
+```
+
+`package-android.sh` takes the ABI as its first argument or `ABI` (default
+`arm64-v8a`).

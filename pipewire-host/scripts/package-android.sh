@@ -4,8 +4,29 @@ set -euo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 SOURCE_DIR="${PIPEWIRE_REFERENCE_SOURCE_DIR:-$ROOT_DIR/sources/pipewire-standalone-aaudio-reference}"
 SOURCE_COMMIT="0543368d3262e098b92ff0305e149ff0d1fce3e1"
-SOURCE_LIB_DIR="$SOURCE_DIR/assets/libs/arm64-v8a"
-OUTPUT_DIR="$ROOT_DIR/dist/android/arm64-v8a"
+ABI="${1:-${ABI:-arm64-v8a}}"
+case "$ABI" in
+    arm64-v8a)
+        SOURCE_LIB_DIR="$SOURCE_DIR/assets/libs/arm64-v8a"
+        SOURCE_SHARE_TAR="$SOURCE_DIR/assets/wireplumber-share.tar"
+        MANIFEST_RUNTIME="PipeWire: Termux package 1.4.9-1
+WirePlumber: Termux package 0.5.13"
+        ;;
+    armeabi-v7a)
+        # Assembled by fetch-termux.sh and build-termux-bundle.sh.
+        BUNDLE_DIR="$ROOT_DIR/build/termux-armeabi-v7a/bundle"
+        SOURCE_LIB_DIR="$BUNDLE_DIR/libs"
+        SOURCE_SHARE_TAR="$BUNDLE_DIR/wireplumber-share.tar"
+        MANIFEST_RUNTIME="PipeWire: Termux package 1.4.9-3 (arm)
+WirePlumber: 0.5.19, bundled in the Termux pipewire package"
+        [[ -d "$SOURCE_LIB_DIR" ]] || {
+            echo "Run scripts/fetch-termux.sh and scripts/build-termux-bundle.sh first" >&2
+            exit 1
+        }
+        ;;
+    *) echo "Unsupported ABI: $ABI" >&2; exit 1 ;;
+esac
+OUTPUT_DIR="$ROOT_DIR/dist/android/$ABI"
 
 [[ -d "$SOURCE_DIR/.git" ]] || {
     echo "Run scripts/fetch.sh first" >&2
@@ -63,13 +84,12 @@ done < <(find "$SOURCE_LIB_DIR" -maxdepth 1 -type f -name '*.so' | sort)
 cp "$SOURCE_LIB_DIR/libspa-support.so" "$OUTPUT_DIR/lib/spa-0.2/support/"
 cp "$SOURCE_LIB_DIR/libspa-audioconvert.so" "$OUTPUT_DIR/lib/spa-0.2/audioconvert/"
 cp "$SOURCE_LIB_DIR/libspa-audiomixer.so" "$OUTPUT_DIR/lib/spa-0.2/audiomixer/"
-cp "$SOURCE_DIR/assets/wireplumber-share.tar" "$OUTPUT_DIR/share/"
+cp "$SOURCE_SHARE_TAR" "$OUTPUT_DIR/share/"
 
 cat > "$OUTPUT_DIR/PIPEWIRE_ASSETS_MANIFEST.txt" <<EOF
 Trierarch Android PipeWire runtime bundle
-Architecture: arm64-v8a
-PipeWire: Termux package 1.4.9-1
-WirePlumber: Termux package 0.5.13
+Architecture: $ABI
+$MANIFEST_RUNTIME
 AAudio sink source revision: $SOURCE_COMMIT
 Runtime executables are packaged under bin/; shared libraries and SPA plugins
 are packaged under lib/. WirePlumber data is packaged in share/.
