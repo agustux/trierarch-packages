@@ -15,8 +15,8 @@
 
 struct tvg_scanout_token {
     int fd;
-    dev_t device;
-    ino_t inode;
+    uint64_t device; /* st_dev and st_ino are 64-bit on 32-bit bionic too */
+    uint64_t inode;
     uint32_t width;
     uint32_t height;
     uint32_t format;

@@ -49,6 +49,11 @@ struct tvg_alloc_reply {
     uint64_t inode;
 };
 
+/* Wire format shared with wayland-host/src/tvg_scanout.c. Same on AArch64 and ARM EABI. */
+_Static_assert(sizeof(struct tvg_request) == 48, "tvg_request wire size");
+_Static_assert(__builtin_offsetof(struct tvg_request, inode) == 32, "tvg_request.inode offset");
+_Static_assert(sizeof(struct tvg_alloc_reply) == 24, "tvg_alloc_reply wire size");
+
 struct gbm_bo {
     int token_fd;
     uint32_t width;

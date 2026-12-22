@@ -9,6 +9,7 @@
 #include <poll.h>
 #include <pthread.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,6 +52,11 @@ struct tvg_alloc_reply {
     uint32_t format;
     uint64_t inode;
 };
+
+/* Wire format shared with gbm-shim/gbm_shim.c; same on AArch64 and ARM EABI. */
+_Static_assert(sizeof(struct tvg_request) == 48, "tvg_request wire size");
+_Static_assert(offsetof(struct tvg_request, inode) == 32, "tvg_request.inode offset");
+_Static_assert(sizeof(struct tvg_alloc_reply) == 24, "tvg_alloc_reply wire size");
 
 struct tvg_token {
     struct tvg_scanout_token info;
@@ -151,8 +157,8 @@ static struct tvg_token *alloc_token(const struct tvg_request *request,
     }
 
     token->info.fd = fd;
-    token->info.device = st.st_dev;
-    token->info.inode = st.st_ino;
+    token->info.device = (uint64_t)st.st_dev;
+    token->info.inode = (uint64_t)st.st_ino;
     token->info.width = request->width;
     token->info.height = request->height;
     token->info.format = request->format;
@@ -352,7 +358,7 @@ static int register_token(uint64_t inode, uint32_t res_id) {
     struct tvg_scanout_token *registered = NULL;
     pthread_mutex_lock(&token_lock);
     for (struct tvg_token *token = tokens; token; token = token->next) {
-        if (token->info.inode == (ino_t)inode) {
+        if (token->info.inode == inode) {
             token->info.res_id = (int)res_id;
             registered = &token->info;
             __android_log_print(ANDROID_LOG_INFO, TAG,
@@ -521,7 +527,7 @@ const struct tvg_scanout_token *tvg_scanout_lookup_fd(int fd) {
     const struct tvg_scanout_token *found = NULL;
     pthread_mutex_lock(&token_lock);
     for (struct tvg_token *token = tokens; token; token = token->next) {
-        if (token->info.device == st.st_dev && token->info.inode == st.st_ino) {
+        if (token->info.device == (uint64_t)st.st_dev && token->info.inode == (uint64_t)st.st_ino) {
             found = &token->info;
             break;
         }

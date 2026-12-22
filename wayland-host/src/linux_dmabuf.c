@@ -256,7 +256,7 @@ static const struct zwp_linux_dmabuf_feedback_v1_interface feedback_impl = {
     .destroy = feedback_destroy,
 };
 
-static void send_feedback(struct wl_resource *resource, dev_t main_device) {
+static void send_feedback(struct wl_resource *resource, uint64_t main_device) {
     struct {
         uint32_t format;
         uint32_t padding;
@@ -302,7 +302,7 @@ static void send_feedback(struct wl_resource *resource, dev_t main_device) {
 static void dmabuf_get_default_feedback(struct wl_client *client,
         struct wl_resource *resource, uint32_t id) {
     struct wayland_server *server = wl_resource_get_user_data(resource);
-    dev_t main_device;
+    uint64_t main_device;
     if (!trierarch_dmabuf_feedback_device_get(server->dmabuf_feedback_device,
             &main_device)) {
         wl_client_post_implementation_error(client,
@@ -346,7 +346,7 @@ bool trierarch_dmabuf_global_create(struct wayland_server *server) {
         LOGI("linux-dmabuf disabled by the profile buffer plan");
         return false;
     }
-    dev_t main_device;
+    uint64_t main_device;
     if (!trierarch_dmabuf_feedback_device_get(server->dmabuf_feedback_device,
             &main_device)) {
         LOGW("refusing to publish linux-dmabuf v4 global without a feedback device");

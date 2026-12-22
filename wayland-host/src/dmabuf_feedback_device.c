@@ -11,7 +11,6 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
-#include <sys/sysmacros.h>
 #include <sys/un.h>
 #include <unistd.h>
 
@@ -26,9 +25,15 @@ struct trierarch_dmabuf_feedback_device {
     int listener_fd;
     int client_fd;
     char socket_path[sizeof(((struct sockaddr_un *)0)->sun_path)];
-    dev_t device;
+    uint64_t device;
     bool known;
 };
+
+/* glibc 64-bit makedev() encoding, same as 64-bit bionic. */
+static uint64_t encode_dev64(uint32_t major, uint32_t minor) {
+    return ((uint64_t)(major & 0xfffff000u) << 32) | ((uint64_t)(major & 0x00000fffu) << 8) |
+            ((uint64_t)(minor & 0xffffff00u) << 12) | (uint64_t)(minor & 0x000000ffu);
+}
 
 static void close_client(struct trierarch_dmabuf_feedback_device *device) {
     if (device->client_source) {
@@ -62,7 +67,7 @@ static int client_readable(int fd, uint32_t mask, void *data) {
             report.version != TRIERARCH_DMABUF_DEVICE_REPORT_VERSION) {
         LOGW("discarded malformed dma-buf device report");
     } else if (received == (ssize_t)sizeof(report)) {
-        device->device = makedev(report.major, report.minor);
+        device->device = encode_dev64(report.major, report.minor);
         device->known = true;
         if (trierarch_dmabuf_global_create(device->server)) {
             ack.status = TRIERARCH_DMABUF_DEVICE_REPORT_STATUS_ACCEPTED;
@@ -145,7 +150,7 @@ void trierarch_dmabuf_feedback_device_destroy(struct trierarch_dmabuf_feedback_d
 }
 
 bool trierarch_dmabuf_feedback_device_get(const struct trierarch_dmabuf_feedback_device *device,
-        dev_t *result) {
+        uint64_t *result) {
     if (!device || !device->known || !result) return false;
     *result = device->device;
     return true;
