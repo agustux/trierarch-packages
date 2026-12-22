@@ -15,3 +15,9 @@ dist/android/arm64-v8a/
   libhook_impl.so
   libmain_hook.so
 ```
+
+## armeabi-v7a
+
+Not supported. `libadrenotools` and `linkernsbypass` only build for
+`arm64-v8a`, and Turnip targets Adreno 6xx+, which ship in 64-bit SoCs. The app
+skips AdrenoTools on `armeabi-v7a` and leaves the Vulkan presenter unconfigured.
