@@ -94,11 +94,13 @@ pub fn start(
         .env(
             "LD_LIBRARY_PATH",
             format!(
-                "{}:{}:{}:{}:/system/lib64",
+                "{}:{}:{}:{}{}",
                 library.display(),
                 server.parent().unwrap_or(Path::new(".")).display(),
                 angle.display(),
                 native_library_directory.display(),
+                // See pipewire.rs: 32-bit Android 10 rejects /system/lib* here.
+                if cfg!(target_pointer_width = "64") { ":/system/lib64" } else { "" },
             ),
         )
         .stdin(Stdio::null())

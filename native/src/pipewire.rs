@@ -113,11 +113,19 @@ pub fn start(
         "/system/bin/linker"
     };
     let parent_pid = unsafe { libc::getpid() };
+    // An explicit /system/lib* entry makes the 32-bit linker load libc.so
+    // outside the runtime namespace, which Android 10 refuses.
+    let system_library_path = if cfg!(target_pointer_width = "64") {
+        ":/system/lib64:/system/lib"
+    } else {
+        ""
+    };
     let library_path = format!(
-        "{}:{}:{}:/system/lib64:/system/lib",
+        "{}:{}:{}{}",
         library_directory.display(),
         native_library_directory.display(),
         payload_directory.join("lib/spa-0.2").display(),
+        system_library_path,
     );
     let env = RuntimeEnv {
         runtime_directory,
