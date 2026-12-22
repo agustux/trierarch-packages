@@ -35,7 +35,8 @@ space used by `wl_keyboard`, so no Android key-code mapping is involved.
 scripts/build-android.sh
 ```
 
-The output is `dist/android/arm64-v8a/trierarch-input-reader`.
+The output is `dist/android/<abi>/trierarch-input-reader`. The ABI is the first
+argument or the `ABI` variable: `arm64-v8a` (default) or `armeabi-v7a`.
 
 ## Run
 
