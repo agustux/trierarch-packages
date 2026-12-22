@@ -33,3 +33,7 @@
 !kwin-compat/dist/.gitkeep
 !kwin-compat/dist/README.md
 !kwin-compat/dist/manifest.json
+
+# Debian cross-build sysroots and package caches (scripts/fetch-debian-sysroot.sh)
+**/.sysroot/
+/.sysroot-cache/
