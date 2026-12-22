@@ -1,5 +1,5 @@
 LOCAL_PATH := $(call my-dir)
-WAYLAND_INSTALL := $(LOCAL_PATH)/build/wayland-install
+WAYLAND_INSTALL ?= $(LOCAL_PATH)/build/wayland-install
 WAYLAND_INCLUDE := $(WAYLAND_INSTALL)/include
 WAYLAND_LIB := $(WAYLAND_INSTALL)/lib
 PROTO_DIR := $(LOCAL_PATH)/protocol/generated

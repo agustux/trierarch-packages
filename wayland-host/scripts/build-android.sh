@@ -18,12 +18,17 @@ relative_pointer_xml="$source_dir/wayland-protocols/unstable/relative-pointer/re
 android_wlegl_xml="$package_dir/protocol/android-wlegl.xml"
 layer_shell_xml="$package_dir/protocol/wlr-layer-shell-unstable-v1.xml"
 explicit_sync_xml="$source_dir/wayland-protocols/unstable/linux-explicit-synchronization/linux-explicit-synchronization-unstable-v1.xml"
-build_dir="$package_dir/build"
+abi="${1:-${ABI:-arm64-v8a}}"
+case "$abi" in
+    arm64-v8a) triple="aarch64-linux-android"; cpu_family="aarch64"; cpu="arm64"; build_dir="$package_dir/build" ;;
+    armeabi-v7a) triple="armv7a-linux-androideabi"; cpu_family="arm"; cpu="armv7"; build_dir="$package_dir/build/$abi" ;;
+    *) echo "Unsupported ABI: $abi" >&2; exit 1 ;;
+esac
 ffi_prefix="$build_dir/libffi-install"
 wayland_build="$build_dir/wayland-android"
 wayland_prefix="$build_dir/wayland-install"
 protocol_dir="$package_dir/protocol/generated"
-out_dir="$package_dir/dist/android/arm64-v8a"
+out_dir="$package_dir/dist/android/$abi"
 
 ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 if [[ -z "$ndk" ]]; then
@@ -31,7 +36,7 @@ if [[ -z "$ndk" ]]; then
 fi
 [[ -d "$ndk" ]] || { echo "Android NDK not found; set ANDROID_NDK_HOME" >&2; exit 1; }
 toolchain="$ndk/toolchains/llvm/prebuilt/linux-x86_64"
-clang="$toolchain/bin/aarch64-linux-android26-clang"
+clang="$toolchain/bin/${triple}26-clang"
 [[ -x "$clang" ]] || { echo "NDK toolchain not found: $clang" >&2; exit 1; }
 
 for command_name in meson ninja make wayland-scanner; do
@@ -49,16 +54,16 @@ mkdir -p "$ffi_prefix" "$libffi_src/build-android"
 (
     cd "$libffi_src/build-android"
     CC="$clang" CFLAGS="-DANDROID -fPIC -std=gnu11" LDFLAGS="-fPIC" \
-        "$libffi_src/configure" --host=aarch64-linux-android \
+        "$libffi_src/configure" --host="$triple" \
         --prefix="$ffi_prefix" --disable-docs --disable-static \
         --disable-multi-os-directory
     make -j"$(nproc)"
     make install
 )
 
-cross_file="$build_dir/cross-android-arm64.txt"
+cross_file="$build_dir/cross-android-$abi.txt"
 mkdir -p "$build_dir"
-printf '%s\n' '[binaries]' "c = '$clang'" "cpp = '$toolchain/bin/aarch64-linux-android26-clang++'" "ar = '$toolchain/bin/llvm-ar'" "strip = '$toolchain/bin/llvm-strip'" "pkg-config = '$pkgconfig'" '' '[host_machine]' "system = 'android'" "cpu_family = 'aarch64'" "cpu = 'arm64'" "endian = 'little'" > "$cross_file"
+printf '%s\n' '[binaries]' "c = '$clang'" "cpp = '$toolchain/bin/${triple}26-clang++'" "ar = '$toolchain/bin/llvm-ar'" "strip = '$toolchain/bin/llvm-strip'" "pkg-config = '$pkgconfig'" '' '[host_machine]' "system = 'android'" "cpu_family = '$cpu_family'" "cpu = '$cpu'" "endian = 'little'" > "$cross_file"
 
 rm -rf "$wayland_build" "$wayland_prefix"
 PKG_CONFIG_PATH="$ffi_prefix/lib/pkgconfig" meson setup "$wayland_build" "$wayland_src" \
@@ -101,12 +106,13 @@ wayland-scanner server-header "$explicit_sync_xml" "$protocol_dir/linux-explicit
 wayland-scanner private-code "$explicit_sync_xml" "$protocol_dir/linux-explicit-synchronization-unstable-v1-protocol.c"
 
 (cd "$package_dir" && "$ndk/ndk-build" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./Android.mk \
-    NDK_APPLICATION_MK=./Application.mk NDK_LIBS_OUT="$build_dir/ndk-libs" \
+    NDK_APPLICATION_MK=./Application.mk APP_ABI="$abi" WAYLAND_INSTALL="$wayland_prefix" \
+    NDK_LIBS_OUT="$build_dir/ndk-libs" \
     NDK_OUT="$build_dir/ndk-out" -j"$(nproc)")
 
 rm -rf "$out_dir"
 mkdir -p "$out_dir"
-cp "$build_dir/ndk-libs/arm64-v8a/libtrierarch-wayland-host.so" "$out_dir/"
+cp "$build_dir/ndk-libs/$abi/libtrierarch-wayland-host.so" "$out_dir/"
 cp "$wayland_prefix/lib/libwayland-server.so" "$out_dir/"
 cp "$wayland_prefix/lib/libffi.so"* "$out_dir/"
 echo "Android artifacts written to $out_dir"

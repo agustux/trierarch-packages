@@ -106,10 +106,10 @@ Requirements:
 ```bash
 export ANDROID_NDK_HOME=/path/to/android-ndk
 bash scripts/fetch.sh
-bash scripts/build-android.sh
+bash scripts/build-android.sh [arm64-v8a|armeabi-v7a]   # or ABI=..., default arm64-v8a
 ```
 
-Artifacts are written to `dist/android/arm64-v8a/`:
+Artifacts are written to `dist/android/<abi>/` (shown for `arm64-v8a`):
 
 ```text
 libtrierarch-wayland-host.so
