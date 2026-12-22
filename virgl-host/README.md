@@ -18,8 +18,10 @@ bash scripts/fetch.sh
 bash scripts/patch.sh
 
 export ANDROID_NDK_HOME=/home/beauty/Android/Sdk/ndk/28.0.13004108
-bash scripts/build-android.sh
+bash scripts/build-android.sh [arm64-v8a|armeabi-v7a]   # or ABI=..., default arm64-v8a
 ```
+
+`armeabi-v7a` uses the prebuilt Termux `arm` ANGLE package from `fetch.sh`.
 
 `fetch.sh` creates ignored, checksum-verified upstream source trees.
 `patch.sh` applies the checked-in Android compatibility patch series once.

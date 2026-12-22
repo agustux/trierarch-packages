@@ -5,10 +5,21 @@ package_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 sources_dir="$package_dir/sources"
 virgl_source="$sources_dir/virglrenderer"
 epoxy_source="$sources_dir/libepoxy"
-angle_archive="$sources_dir/archives/angle-android-arm64.deb"
-build_dir="$package_dir/build/android/arm64-v8a"
+abi="${1:-${ABI:-arm64-v8a}}"
+case "$abi" in
+    arm64-v8a)
+        target="aarch64-linux-android"; libtriple="aarch64-linux-android"; cpu_family="aarch64"; cpu="arm64"
+        angle_archive="$sources_dir/archives/angle-android-arm64.deb"
+        ;;
+    armeabi-v7a)
+        target="armv7a-linux-androideabi"; libtriple="arm-linux-androideabi"; cpu_family="arm"; cpu="armv7"
+        angle_archive="$sources_dir/archives/angle-android-armeabi-v7a.deb"
+        ;;
+    *) echo "Unsupported ABI: $abi" >&2; exit 1 ;;
+esac
+build_dir="$package_dir/build/android/$abi"
 prefix="$build_dir/prefix"
-dist_dir="$package_dir/dist/android/arm64-v8a"
+dist_dir="$package_dir/dist/android/$abi"
 android_api="${ANDROID_API:-24}"
 ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 
@@ -29,7 +40,6 @@ fi
 }
 
 toolchain="$ndk/toolchains/llvm/prebuilt/linux-x86_64"
-target="aarch64-linux-android"
 clang="$toolchain/bin/${target}${android_api}-clang"
 clangxx="$toolchain/bin/${target}${android_api}-clang++"
 llvm_ar="$toolchain/bin/llvm-ar"
@@ -68,7 +78,7 @@ printf '%s\n' \
     > "$pkgconfig_wrapper"
 chmod +x "$pkgconfig_wrapper"
 
-cross_file="$build_dir/cross-android-arm64.txt"
+cross_file="$build_dir/cross-android-$abi.txt"
 printf '%s\n' \
     '[binaries]' \
     "c = '$clang'" \
@@ -79,8 +89,8 @@ printf '%s\n' \
     '' \
     '[host_machine]' \
     "system = 'android'" \
-    "cpu_family = 'aarch64'" \
-    "cpu = 'arm64'" \
+    "cpu_family = '$cpu_family'" \
+    "cpu = '$cpu'" \
     "endian = 'little'" \
     '' \
     '[built-in options]' \
@@ -121,7 +131,7 @@ meson compile -C "$epoxy_build"
 meson install -C "$epoxy_build"
 
 pkgconfig_dir="$prefix/lib/pkgconfig"
-ndk_libdir="$sysroot/usr/lib/$target/$android_api"
+ndk_libdir="$sysroot/usr/lib/$libtriple/$android_api"
 ndk_includedir="$sysroot/usr/include"
 mkdir -p "$pkgconfig_dir"
 printf '%s\n' \

@@ -19,3 +19,9 @@ script; this package instead stores its changes as a numbered patch series.
 - `build/` and `dist/` are local build outputs and ignored by Git.
 - This package owns the Android VirGL server; it does not own guest Mesa,
   container lifecycle, or the app's runtime UI.
+
+## 32-bit notes
+
+`0014` adds `VKAPI_ATTR`/`VKAPI_CALL` to the Venus validation callback.
+`armeabi-v7a` callbacks use `aapcs-vfp`, so the plain function does not
+type-check. No-op on arm64.

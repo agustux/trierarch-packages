@@ -12,3 +12,4 @@ virglrenderer        0010-vtest-present-service.patch
 virglrenderer        0011-vtest-present-blit.patch
 virglrenderer        0012-vtest-present-runtime.patch
 virglrenderer        0013-vtest-present-release.patch
+virglrenderer        0014-virglrenderer-vulkan-callback-calling-convention.patch

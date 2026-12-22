@@ -9,6 +9,7 @@ trap 'rm -rf "$work_dir"' EXIT
 virgl_version="1.3.0"
 libepoxy_version="1.5.10"
 angle_url="https://packages.termux.dev/apt/termux-main/pool/main/a/angle-android/angle-android_2.1.24923-f09a19ce-2_aarch64.deb"
+angle_arm_url="https://packages.termux.dev/apt/termux-main/pool/main/a/angle-android/angle-android_2.1.24923-f09a19ce-2_arm.deb"
 
 [[ ! -e "$sources_dir" ]] || {
     echo "Refusing to overwrite existing sources: $sources_dir" >&2
@@ -51,5 +52,11 @@ fetch_archive \
     "$angle_url" \
     "3e421cecefc8cb5ca9c57ffe1eb38f77dc315d88d99f1018ef0fdd2add6ca330" \
     "$angle_archive"
+
+angle_arm_archive="$sources_dir/archives/angle-android-armeabi-v7a.deb"
+fetch_archive \
+    "$angle_arm_url" \
+    "7ec3f5d9bd4269c0214a8ca32672b8db330578d66b2d11cf2556e17977ab504d" \
+    "$angle_arm_archive"
 
 echo "Prepared unmodified VirGL sources at $sources_dir"
