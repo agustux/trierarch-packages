@@ -289,7 +289,9 @@ static void pool_create_buffer(struct wl_client *client, struct wl_resource *res
     buffer->width = width;
     buffer->height = height;
     buffer->stride = stride;
-    buffer->format = format;
+    /* The renderer and Vulkan presenter key off DRM fourccs, not wl_shm enums. */
+    buffer->format = format == WL_SHM_FORMAT_XRGB8888 ?
+            TRIERARCH_DRM_FORMAT_XRGB8888 : TRIERARCH_DRM_FORMAT_ARGB8888;
     buffer->single_pixel = false;
     buffer->references = 1;
     buffer->destroy = trierarch_buffer_destroy_storage;
