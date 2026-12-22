@@ -1,0 +1,24 @@
+--- a/src/extension/sysvipc/sysvipc_shm.c
++++ b/src/extension/sysvipc/sysvipc_shm.c
+@@ -738,10 +738,10 @@
+ 			shm->key,
+ 			(int) IPC_OBJECT_ID(shm_index, shm),
+ 			shm->stats.shm_perm.mode,
+-			shm->stats.shm_segsz,
++			(unsigned long) shm->stats.shm_segsz,
+ 			shm->stats.shm_cpid,
+ 			shm->stats.shm_lpid,
+-			shm->stats.shm_nattch,
++			(unsigned long) shm->stats.shm_nattch,
+ 			shm->stats.shm_perm.uid,
+ 			shm->stats.shm_perm.gid,
+ 			shm->stats.shm_perm.cuid,
+@@ -749,7 +749,7 @@
+ 			(unsigned long long) shm->stats.shm_atime,
+ 			(unsigned long long) shm->stats.shm_dtime,
+ 			(unsigned long long) shm->stats.shm_ctime,
+-			map_size,
++			(unsigned long) map_size,
+ 			0L
+ 		);
+ 	}

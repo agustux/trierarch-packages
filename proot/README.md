@@ -48,8 +48,10 @@ file manually.
 ## Build flow
 
 ```text
-scripts/fetch.sh → scripts/patch.sh → scripts/build-android.sh
+scripts/fetch.sh → scripts/patch.sh → scripts/build-android.sh [arm64-v8a|armeabi-v7a]
 ```
+
+The ABI defaults to `ABI` or `arm64-v8a`. Output goes to `dist/android/<abi>/`.
 
 Each step has one responsibility: fetch prepares pristine fixed sources, patch
 applies only the declared Trierarch patches, and build compiles only already

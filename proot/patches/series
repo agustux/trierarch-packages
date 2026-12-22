@@ -1,3 +1,4 @@
 # source-directory patch-file
 proot proot-a89b3732-android-ndk.patch
+proot proot-a89b3732-32bit-sysvipc-format.patch
 libandroid-shmem libandroid-shmem-0.7-android-ndk.patch
