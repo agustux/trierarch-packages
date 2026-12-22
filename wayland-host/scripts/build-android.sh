@@ -65,6 +65,8 @@ PKG_CONFIG_PATH="$ffi_prefix/lib/pkgconfig" meson setup "$wayland_build" "$wayla
     --cross-file "$cross_file" --prefix="$wayland_prefix" --libdir=lib \
     -Dlibraries=true -Dscanner=false -Dtests=false -Ddocumentation=false \
     -Ddtd_validation=false
+# Newer Meson emits an empty -Wl,-rpath, and lld takes the next argument as its value.
+sed -i 's/ -Wl,-rpath, / /g' "$wayland_build/build.ninja"
 meson compile -C "$wayland_build"
 meson install -C "$wayland_build"
 cp -a "$ffi_prefix/lib/libffi.so"* "$wayland_prefix/lib/"

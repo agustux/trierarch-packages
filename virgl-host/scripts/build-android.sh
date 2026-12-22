@@ -115,6 +115,8 @@ epoxy_build="$build_dir/libepoxy"
 meson setup "$epoxy_build" "$epoxy_source" \
     --cross-file "$cross_file" --prefix "$prefix" --libdir lib \
     -Degl=yes -Dglx=no -Dx11=false
+# Newer Meson emits an empty -Wl,-rpath, and lld takes the next argument as its value.
+sed -i 's/ -Wl,-rpath, / /g' "$epoxy_build/build.ninja"
 meson compile -C "$epoxy_build"
 meson install -C "$epoxy_build"
 
@@ -143,6 +145,8 @@ meson setup "$virgl_build" "$virgl_source" \
     --cross-file "$cross_file" --prefix "$prefix" --libdir lib \
     -Dplatforms=egl -Dcheck-gl-errors=false -Dvenus=true \
     -Drender-server-worker=thread
+# Newer Meson emits an empty -Wl,-rpath, and lld takes the next argument as its value.
+sed -i 's/ -Wl,-rpath, / /g' "$virgl_build/build.ninja"
 meson compile -C "$virgl_build"
 meson install -C "$virgl_build"
 
